@@ -142,6 +142,9 @@ fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
 .pill.cmd { color: var(--accent); background: var(--accent-soft); }
 .effect .meta { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
+.empty-note { border: 1px solid rgba(242,201,76,0.45); background: rgba(242,201,76,0.08); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.empty-note p { margin: 0; font-size: 13px; line-height: 1.55; }
+.empty-note .muted { font-size: 12px; }
 .drop-hint { border: 1px dashed var(--line-strong); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .drop-hint p { margin: 0; }
 .drop-hint .muted { font-size: 12.5px; }

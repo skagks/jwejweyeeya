@@ -168,6 +168,19 @@ function rebuildList() {
   const fns = java.functions.sort((a, b) => a.id.localeCompare(b.id));
   const roots = new Set(java.rt.rootFunctions().map((f) => f.id));
   effectListEl.textContent = '';
+  if (!bedrockFx.length && !fns.length && vfs.modHints.size) {
+    const note = document.createElement('div');
+    note.className = 'empty-note';
+    const h = document.createElement('strong');
+    h.textContent = '모드 코드는 재생할 수 없어요';
+    const p = document.createElement('p');
+    p.textContent = MOD_MESSAGE;
+    const p2 = document.createElement('p');
+    p2.className = 'muted';
+    p2.textContent = `발견한 코드 파일 ${vfs.modHints.size}개 (예: ${[...vfs.modHints][0].split('/').slice(-2).join('/')})`;
+    note.append(h, p, p2);
+    effectListEl.appendChild(note);
+  }
   const group = (title) => { const h = document.createElement('div'); h.className = 'effect-group-title'; h.textContent = title; effectListEl.appendChild(h); };
   const item = (kind, id, name, sub, meta = '') => {
     const b = document.createElement('button');
@@ -257,7 +270,8 @@ async function afterLoad({ prefer } = {}) {
   rebuildList();
   const total = bedrock.effects.size + java.functions.length;
   if (!total) {
-    if (vfs.size) log.warn('불러온 파일에서 Bedrock 파티클(.json)이나 Java 함수(.mcfunction)를 찾지 못했습니다.');
+    if (vfs.modHints.size) log.warn(MOD_MESSAGE);
+    else if (vfs.size) log.warn('불러온 파일에서 Bedrock 파티클(.json)이나 Java 함수(.mcfunction)를 찾지 못했습니다.');
     return false;
   }
   let target = null;
@@ -276,14 +290,21 @@ async function afterLoad({ prefer } = {}) {
   return true;
 }
 
+const MOD_MESSAGE = '마인크래프트 모드(Java 코드: .java/.jar/build.gradle)입니다. 모드의 VFX는 게임 안에서 Java 코드가 직접 그리기 때문에 이 뷰어로 재생할 수 없습니다. '
+  + '뷰어는 Bedrock 파티클(.particle.json)과 데이터팩(.mcfunction)만 재생합니다.';
+
 async function loadUserFiles(fn) {
   try {
+    const before = bedrock.effects.size + java.functions.length;
     const n = await fn();
-    if (!n) { toast('불러올 수 있는 파일이 없습니다 (json · mcfunction · png · zip · mcpack)'); return; }
+    if (!n && !vfs.modHints.size) { toast('불러올 수 있는 파일이 없습니다 (json · mcfunction · png · zip · mcpack)'); return; }
     state.source = { type: 'local' };
-    log.ok(`파일 ${n}개를 불러왔습니다.`);
-    toast(`파일 ${n}개를 불러왔습니다`);
+    if (n) log.ok(`파일 ${n}개를 불러왔습니다.`);
     await afterLoad();
+    const added = bedrock.effects.size + java.functions.length - before;
+    if (added > 0) toast(`이펙트 ${added}개를 추가했습니다`);
+    else if (vfs.modHints.size) { toast('모드 코드는 재생할 수 없습니다 — 이펙트 탭 안내를 확인하세요', 5000); showTab('effects'); setPanel(true); }
+    else toast('재생할 이펙트를 찾지 못했습니다 — 로그 탭을 확인하세요', 4000);
   } catch (e) {
     log.error(`불러오기 실패: ${e.message}`);
     toast('불러오기에 실패했습니다 — 로그 탭을 확인하세요');
