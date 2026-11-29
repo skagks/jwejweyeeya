@@ -1,0 +1,13 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "VFX Viewer Examples",
+    "description": "Example particle effects for the MC VFX viewer",
+    "uuid": "5d0f7a52-8a0e-4c3b-9a57-1c2e7f4b9d11",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 20, 0]
+  },
+  "modules": [
+    { "type": "resources", "uuid": "b3e8f1c4-6d2a-4f5e-8b7c-2a9d0e1f3c44", "version": [1, 0, 0] }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "items": [
+    {
+      "id": "magic-circle",
+      "edition": "bedrock",
+      "title": "마법진",
+      "desc": "바닥에서 회전하는 룬 고리와 피어오르는 불씨. 이벤트로 하위 이펙트 2개를 함께 띄웁니다.",
+      "files": [
+        "examples/bedrock/manifest.json",
+        "examples/bedrock/particles/ember_burst.particle.json",
+        "examples/bedrock/particles/frost_aura.particle.json",
+        "examples/bedrock/particles/magic_circle.particle.json",
+        "examples/bedrock/particles/magic_circle_glyph.particle.json",
+        "examples/bedrock/particles/magic_circle_ring.particle.json",
+        "examples/bedrock/textures/particle/vfx_sheet.png"
+      ],
+      "play": "vfx:magic_circle"
+    },
+    {
+      "id": "java-meteor",
+      "edition": "java",
+      "title": "운석 낙하",
+      "desc": "marker 엔티티가 날아와 땅에 부딪히면 폭발과 충격파 링. 스케줄·tp·매크로 사용.",
+      "files": [
+        "examples/java/vfx_demo/data/minecraft/tags/function/load.json",
+        "examples/java/vfx_demo/data/vfx/function/helix.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/helix/draw.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/helix/finish.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/helix/loop.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/fly.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/impact.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/ring.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/ring_step.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/tick.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/setup.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/slash.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/slash/segment.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/slash/step.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/slash/tick.mcfunction",
+        "examples/java/vfx_demo/pack.mcmeta"
+      ],
+      "play": "vfx:meteor"
+    },
+    {
+      "id": "java-slash",
+      "edition": "java",
+      "title": "검기 베기",
+      "desc": "플레이어 시선 기준(^ 좌표)으로 5틱 동안 휘두르는 대각선 검기.",
+      "files": [
+        "examples/java/vfx_demo/data/minecraft/tags/function/load.json",
+        "examples/java/vfx_demo/data/vfx/function/helix.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/helix/draw.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/helix/finish.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/helix/loop.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/fly.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/impact.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/ring.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/ring_step.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/tick.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/setup.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/slash.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/slash/segment.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/slash/step.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/slash/tick.mcfunction",
+        "examples/java/vfx_demo/pack.mcmeta"
+      ],
+      "play": "vfx:slash"
+    },
+    {
+      "id": "java-helix",
+      "edition": "java",
+      "title": "이중 나선 버프",
+      "desc": "storage 매크로로 각도를 계산해 두 줄 나선을 그리고 꼭대기에서 마무리.",
+      "files": [
+        "examples/java/vfx_demo/data/minecraft/tags/function/load.json",
+        "examples/java/vfx_demo/data/vfx/function/helix.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/helix/draw.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/helix/finish.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/helix/loop.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/fly.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/impact.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/ring.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/ring_step.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/meteor/tick.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/setup.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/slash.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/slash/segment.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/slash/step.mcfunction",
+        "examples/java/vfx_demo/data/vfx/function/slash/tick.mcfunction",
+        "examples/java/vfx_demo/pack.mcmeta"
+      ],
+      "play": "vfx:helix"
+    },
+    {
+      "id": "ember-burst",
+      "edition": "bedrock",
+      "title": "불씨 폭발",
+      "desc": "중력·공기저항·바닥 충돌로 튀어오르는 160개의 불씨.",
+      "files": [
+        "examples/bedrock/manifest.json",
+        "examples/bedrock/particles/ember_burst.particle.json",
+        "examples/bedrock/particles/frost_aura.particle.json",
+        "examples/bedrock/particles/magic_circle.particle.json",
+        "examples/bedrock/particles/magic_circle_glyph.particle.json",
+        "examples/bedrock/particles/magic_circle_ring.particle.json",
+        "examples/bedrock/textures/particle/vfx_sheet.png"
+      ],
+      "play": "vfx:ember_burst"
+    },
+    {
+      "id": "frost-aura",
+      "edition": "bedrock",
+      "title": "서리 오라",
+      "desc": "Molang 파라메트릭 모션으로 몸을 감고 올라가는 나선.",
+      "files": [
+        "examples/bedrock/manifest.json",
+        "examples/bedrock/particles/ember_burst.particle.json",
+        "examples/bedrock/particles/frost_aura.particle.json",
+        "examples/bedrock/particles/magic_circle.particle.json",
+        "examples/bedrock/particles/magic_circle_glyph.particle.json",
+        "examples/bedrock/particles/magic_circle_ring.particle.json",
+        "examples/bedrock/textures/particle/vfx_sheet.png"
+      ],
+      "play": "vfx:frost_aura"
+    }
+  ]
+}

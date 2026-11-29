@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MC VFX 뷰어</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="마인크래프트를 켜지 않고 데스크탑·모바일 브라우저에서 바로 보는 마인크래프트 VFX(파티클) 미리보기">
+<meta name="theme-color" content="#0d1117">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Silkscreen&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.134.0/build/three.module.js",
+    "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.134.0/examples/jsm/",
+    "wintersky": "https://cdn.jsdelivr.net/npm/wintersky@1.4.0/dist/wintersky.esm.js",
+    "molangjs": "https://cdn.jsdelivr.net/npm/molangjs@1.7.1/dist/molang.esm.js",
+    "tinycolor2": "https://cdn.jsdelivr.net/npm/tinycolor2@1.6.0/esm/tinycolor.js",
+    "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app" class="app" data-panel="open">
+  <div id="viewport" class="viewport" aria-label="3D 미리보기"></div>
+
+  <div class="hud" aria-live="polite">
+    <div id="hudTitle" class="hud-title" hidden><div class="hud-title-main"></div><div class="hud-title-sub"></div></div>
+    <div id="hudActionbar" class="hud-actionbar" hidden></div>
+    <div id="hudChat" class="hud-chat"></div>
+    <div id="hudStats" class="hud-stats"><span id="statParticles">0</span> 파티클</div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">VFX 뷰어</span>
+      <span id="currentName" class="brand-current"></span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn" id="btnOpen" title="파일 열기 (json · mcfunction · zip · mcpack)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>
+        <span class="label">열기</span>
+      </button>
+      <button class="btn" id="btnShare" title="공유 링크 만들기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+        <span class="label">공유</span>
+      </button>
+      <button class="btn" id="btnRecord" title="화면 녹화 (영상 저장)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/></svg>
+        <span class="label">녹화</span>
+      </button>
+      <button class="btn icon-only" id="btnShot" title="스크린샷 저장">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.2"/></svg>
+      </button>
+      <button class="btn icon-only" id="btnFullscreen" title="전체 화면">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <aside class="panel" id="panel" aria-label="설정 패널">
+    <button class="sheet-handle" id="sheetHandle" aria-label="패널 접기/펼치기"><span></span></button>
+    <nav class="tabs" role="tablist">
+      <button role="tab" class="tab" data-tab="effects" aria-selected="true">이펙트</button>
+      <button role="tab" class="tab" data-tab="commands" aria-selected="false">명령어</button>
+      <button role="tab" class="tab" data-tab="scene" aria-selected="false">장면</button>
+      <button role="tab" class="tab" data-tab="log" aria-selected="false">로그 <span id="logBadge" class="badge" hidden>0</span></button>
+    </nav>
+
+    <section class="tabpage" data-page="effects">
+      <div id="effectList" class="effect-list"></div>
+      <div id="galleryBox" class="gallery-box" hidden>
+        <h3 class="section-title">예제 · 갤러리</h3>
+        <div id="gallery" class="gallery"></div>
+      </div>
+      <div class="drop-hint">
+        <p><strong>파일을 여기로 끌어다 놓거나</strong> 위의 <em>열기</em>를 누르세요.</p>
+        <p class="muted">Bedrock 파티클 <code>.particle.json</code> + 텍스처 <code>.png</code>, Java 데이터팩 <code>.mcfunction</code>, 또는 통째로 <code>.zip</code> · <code>.mcpack</code></p>
+        <div class="row gap">
+          <button class="btn small" id="btnOpenFolder">폴더 열기</button>
+          <button class="btn small ghost" id="btnClear">모두 비우기</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="tabpage" data-page="commands" hidden>
+      <div class="field">
+        <label class="section-title" for="cmdEditor">명령어 직접 실행 <span class="muted">(Java 문법 · 한 줄에 하나)</span></label>
+        <textarea id="cmdEditor" class="code" spellcheck="false" rows="8" placeholder="particle minecraft:flame ~ ~1 ~ 0.3 0.3 0.3 0.02 40"></textarea>
+        <div class="row gap">
+          <button class="btn primary small" id="btnRunCmd">실행 (Ctrl+Enter)</button>
+          <button class="btn small ghost" id="btnCmdAsEntry">이펙트로 등록</button>
+        </div>
+      </div>
+      <fieldset class="field">
+        <legend class="section-title">Java 실행 방식</legend>
+        <div class="seg" id="javaMode">
+          <button data-v="once" aria-pressed="true">1회</button>
+          <button data-v="repeat" aria-pressed="false">반복</button>
+          <button data-v="tick" aria-pressed="false">매 틱</button>
+        </div>
+        <label class="inline" id="repeatRow">반복 간격
+          <input type="number" id="repeatTicks" min="1" max="1200" value="40"> 틱
+        </label>
+        <label class="inline">실행 주체
+          <select id="javaExecutor">
+            <option value="player">플레이어 (@s = 플레이어)</option>
+            <option value="server">서버 (콘솔)</option>
+          </select>
+        </label>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="section-title">플레이어 방향</legend>
+        <label class="slider">좌우(yaw) <input type="range" id="playerYaw" min="-180" max="180" step="5" value="0"><output id="playerYawOut">0°</output></label>
+        <label class="slider">상하(pitch) <input type="range" id="playerPitch" min="-90" max="90" step="5" value="0"><output id="playerPitchOut">0°</output></label>
+      </fieldset>
+      <details class="help">
+        <summary>지원하는 명령어</summary>
+        <p><code>particle</code> (1.20.5 이전/이후 문법 모두), <code>execute</code> (as · at · positioned · rotated · facing · anchored · align · if/unless · store · summon · run), <code>function</code> (매크로 포함), <code>schedule</code>, <code>scoreboard</code>, <code>summon</code>, <code>tp</code>/<code>teleport</code>, <code>rotate</code>, <code>kill</code>, <code>tag</code>, <code>data</code>, <code>random</code>, <code>return</code>, <code>setblock</code>/<code>fill</code>, <code>title</code>, <code>tellraw</code>/<code>say</code>, <code>playsound</code>(표시만). 데이터팩의 <code>#minecraft:load</code>, <code>#minecraft:tick</code> 태그도 실행합니다.</p>
+      </details>
+    </section>
+
+    <section class="tabpage" data-page="scene" hidden>
+      <fieldset class="field">
+        <legend class="section-title">카메라</legend>
+        <div class="chips" id="camPresets">
+          <button data-v="default">기본</button>
+          <button data-v="front">정면</button>
+          <button data-v="side">측면</button>
+          <button data-v="back">후면</button>
+          <button data-v="top">위</button>
+          <button data-v="fp">1인칭</button>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="section-title">하늘</legend>
+        <div class="chips" id="skyPresets">
+          <button data-v="day">낮</button>
+          <button data-v="sunset">노을</button>
+          <button data-v="night">밤</button>
+          <button data-v="black">검정</button>
+          <button data-v="green">크로마키</button>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="section-title">바닥</legend>
+        <div class="chips" id="groundPresets">
+          <button data-v="grass">잔디</button>
+          <button data-v="stone">돌</button>
+          <button data-v="dark">어두운 격자</button>
+          <button data-v="none">없음</button>
+        </div>
+      </fieldset>
+      <fieldset class="field toggles">
+        <legend class="section-title">표시</legend>
+        <label class="switch"><input type="checkbox" id="optFigure" checked><span>플레이어 크기 기준 모형</span></label>
+        <label class="switch"><input type="checkbox" id="optAxes"><span>좌표축 (X 빨강 · Y 초록 · Z 파랑)</span></label>
+        <label class="switch"><input type="checkbox" id="optEntities"><span>보이지 않는 엔티티 표시 (marker 등)</span></label>
+        <label class="switch"><input type="checkbox" id="optAutoRotate"><span>카메라 자동 회전</span></label>
+        <label class="switch"><input type="checkbox" id="optHud" checked><span>타이틀 · 채팅 · 사운드 표시</span></label>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="section-title">Bedrock 이미터</legend>
+        <label class="inline">반복 방식
+          <select id="bedrockLoop">
+            <option value="auto">파일 설정 따름</option>
+            <option value="looping">항상 반복</option>
+            <option value="once">1회</option>
+          </select>
+        </label>
+      </fieldset>
+    </section>
+
+    <section class="tabpage" data-page="log" hidden>
+      <div class="row space">
+        <span class="section-title">로그</span>
+        <button class="btn small ghost" id="btnClearLog">지우기</button>
+      </div>
+      <ol id="log" class="log"></ol>
+    </section>
+  </aside>
+
+  <div class="transport" role="toolbar" aria-label="재생 컨트롤">
+    <button class="tbtn" id="btnRestart" title="처음부터 (R)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.1-5"/><path d="M5 4v4h4"/></svg>
+    </button>
+    <button class="tbtn play" id="btnPlay" title="재생/일시정지 (Space)">
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h3v14H8zM13 5h3v14h-3z"/></svg>
+    </button>
+    <button class="tbtn" id="btnStep" title="한 틱 앞으로 (.)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13l9-6.5zM17 5h2v14h-2z"/></svg>
+    </button>
+    <div class="speed" id="speedChips" role="group" aria-label="재생 속도">
+      <button data-v="0.25">¼</button>
+      <button data-v="0.5">½</button>
+      <button data-v="1" aria-pressed="true">1×</button>
+      <button data-v="2">2×</button>
+    </div>
+    <button class="tbtn" id="btnLoop" title="반복 재생" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V9a3 3 0 0 1 3-3h11l-3-3M20 13v2a3 3 0 0 1-3 3H6l3 3"/></svg>
+    </button>
+    <span class="clock" id="clock">0.00s · 0t</span>
+  </div>
+
+  <div class="dropzone" id="dropzone" hidden>
+    <div class="dropzone-inner">여기에 놓으면 불러옵니다</div>
+  </div>
+
+  <div class="modal" id="shareModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <h2 id="shareTitle">공유 링크</h2>
+      <p class="muted" id="shareInfo"></p>
+      <textarea id="shareUrl" class="code" readonly rows="4"></textarea>
+      <div class="row gap">
+        <button class="btn primary" id="btnCopyShare">링크 복사</button>
+        <button class="btn ghost" id="btnCloseShare">닫기</button>
+      </div>
+      <details class="help">
+        <summary>링크가 너무 길다면</summary>
+        <p>VFX 파일(.zip 등)을 GitHub 저장소처럼 CORS가 허용된 곳에 올리고 <code>?src=파일주소</code>를 붙여 공유하세요. 예: <code id="srcExample"></code></p>
+      </details>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <input type="file" id="fileInput" multiple hidden accept=".json,.mcfunction,.zip,.mcpack,.mcaddon,.png,.tga,.jpg,.jpeg,.txt">
+  <input type="file" id="folderInput" webkitdirectory multiple hidden>
+  <noscript><p class="noscript">이 뷰어는 JavaScript가 필요합니다.</p></noscript>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
