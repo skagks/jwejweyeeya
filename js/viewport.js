@@ -341,9 +341,9 @@ export class Viewport {
   }
 
   // ---------- capture ----------
-  screenshot() {
+  screenshotBlob() {
     this.renderer.render(this.scene, this.camera);
-    return this.renderer.domElement.toDataURL('image/png');
+    return new Promise((resolve) => this.renderer.domElement.toBlob(resolve, 'image/png'));
   }
 
   startRecording() {

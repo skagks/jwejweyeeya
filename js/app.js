@@ -489,13 +489,32 @@ $('#btnCmdAsEntry').addEventListener('click', () => {
 });
 
 // ------------------------------------------------------------------ capture
-function download(url, name) {
+// Inside the claude.ai artifact viewer, files are saved through its downloads capability;
+// everywhere else (GitHub Pages, local server) a plain download link is used.
+let hostDownloads = null;
+if (window.claude && typeof window.claude.use === 'function') {
+  window.claude.use('downloads').then((d) => { hostDownloads = d; }).catch(() => {});
+}
+async function saveFile(blob, name) {
+  if (hostDownloads) {
+    try { await hostDownloads.save({ filename: name, data: blob }); return true; }
+    catch (e) {
+      if (e && e.code !== 'declined') toast(e.code === 'rate_limited' ? '잠시 후 다시 시도하세요' : '이 화면에서는 파일을 저장할 수 없습니다');
+      return false;
+    }
+  }
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return true;
 }
 const fileStem = () => (state.current ? state.current.id.replace(/[^a-z0-9_-]+/gi, '_') : 'vfx');
-$('#btnShot').addEventListener('click', () => { download(viewport.screenshot(), `${fileStem()}.png`); toast('스크린샷을 저장했습니다'); });
+$('#btnShot').addEventListener('click', async () => {
+  const blob = await viewport.screenshotBlob();
+  if (await saveFile(blob, `${fileStem()}.png`)) toast('스크린샷을 저장했습니다');
+});
 let recorder = null;
 $('#btnRecord').addEventListener('click', async () => {
   const btn = $('#btnRecord');
@@ -503,10 +522,7 @@ $('#btnRecord').addEventListener('click', async () => {
     const r = recorder; recorder = null;
     btn.classList.remove('recording'); btn.querySelector('.label').textContent = '녹화';
     const { blob, ext } = await r.stop();
-    const url = URL.createObjectURL(blob);
-    download(url, `${fileStem()}.${ext}`);
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-    toast(`영상(.${ext})을 저장했습니다`);
+    if (await saveFile(blob, `${fileStem()}.${ext}`)) toast(`영상(.${ext})을 저장했습니다`);
     return;
   }
   try {
