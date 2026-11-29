@@ -108,6 +108,12 @@ export class AbsolutePlugin {
       addParticleWithOptions: (type, opts, x, y, z, vx, vy, vz) => self.particles.spawn(type, opts || {}, x, y, z, vx || 0, vy || 0, vz || 0),
     };
     if (this.timeState && this.timeState.attach) this.timeState.attach(this.env);
+    this.env.playUiSound = (id, vol, pitch) => { const c = cam.position; self._playSound(id, c.x, c.y, c.z, vol, pitch); };
+    const D = this.mods.defeat;
+    if (D && D.DefeatFx && D.CanvasGuiGraphics) {
+      D.DefeatFx.init(this.env);
+      this.gui = new D.CanvasGuiGraphics(D.CanvasGuiGraphics.createOverlay(this.viewport.renderer.domElement), { resolveUrl: (id) => self._textureUrl(id) });
+    }
     const blade = this.mods.blade;
     const bladeApi = blade ? (blade.ChronoBlade || blade.default || blade) : null;
     this.bossRenderer = new AbsoluteRenderer(this.env, this.anims, bladeApi ? {
@@ -136,12 +142,14 @@ export class AbsolutePlugin {
     }
     const presets = this.mods.vfx && this.mods.vfx.VFX_PRESETS;
     if (presets) for (const p of presets) items.push({ id: `vfx:${p.kind}`, group: 'VFX 단독', label: p.label, sub: `kind ${p.kind}` });
+    if (this.gui) items.push({ id: 'defeat', group: 'VFX 단독', label: '패배 연출 (플레이어 전멸)', sub: 'DefeatFx · 화면 연출' });
     this.items = items;
   }
 
   // ---------------------------------------------------------------- world
   _newWorld() {
     if (this.timeState && this.timeState.reset) this.timeState.reset();
+    this._clearGui();
     this.world = new ModWorld(this.env);
     const ts = this.timeState;
     if (ts && typeof ts.isFrozen === 'function') this.world.frozen = (e) => e !== this.world.player && ts.isFrozen(e);
@@ -195,6 +203,9 @@ export class AbsolutePlugin {
       this.puppet = { name: id.slice(5), start: 0, cache: { v: new Float32Array(21), init: false } };
     } else if (id.startsWith('vfx:')) {
       this._spawnVfx(+id.slice(4));
+    } else if (id === 'defeat') {
+      this._spawnBoss();
+      this.mods.defeat.DefeatState.onPayload();
     }
   }
 
@@ -227,6 +238,14 @@ export class AbsolutePlugin {
     this.mc.clear();
     if (this.timeState && this.timeState.reset) this.timeState.reset();
     this._applyTimeLook(0);
+    this._clearGui();
+  }
+
+  _clearGui() {
+    if (!this.gui) return;
+    this.mods.defeat.DefeatState.clear();
+    this.gui.dirty = true;
+    this.gui.begin();
   }
 
   get active() { return !!this.current; }
@@ -236,6 +255,7 @@ export class AbsolutePlugin {
   tickOnce() {
     if (!this.world) return;
     if (this.timeState && this.timeState.tick) this.timeState.tick();
+    if (this.gui) this.mods.defeat.DefeatFx.tick();
     this.world.tick();
     this.particles.tick();
     if (this.vfxPreset && this.vfxPreset.release != null && this.vfxPreset.e.tickCount === this.vfxPreset.release) this.vfxPreset.e.release();
@@ -244,6 +264,10 @@ export class AbsolutePlugin {
 
   _checkLoop() {
     if (!this.loop || !this.current || this.current === 'auto') return;
+    if (this.current === 'defeat') {
+      if (this.mods.defeat.DefeatState.since() > this.mods.defeat.DefeatFx.LENGTH + 600) this.restart();
+      return;
+    }
     if (this.current.startsWith('anim:')) {
       const a = this.anims.get(this.current.slice(5));
       if (a && a.mode !== 1 && this.simTime > a.length + 0.8) this.restart();
@@ -290,6 +314,7 @@ export class AbsolutePlugin {
     }
     this.mc.flush(this.buffers);
     if (this.timeState) this._applyTimeLook(this._timeAmount(pt));
+    if (this.gui) { this.gui.begin(); this.mods.defeat.DefeatFx.render(this.gui); }
   }
 
   _renderError(err, e) {
