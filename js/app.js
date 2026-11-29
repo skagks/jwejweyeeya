@@ -174,7 +174,7 @@ async function loadModPlugin() {
     const { AbsolutePlugin } = await import(def.path);
     mod = new AbsolutePlugin({
       viewport, vfs, particles: java.particles, log,
-      hud: { sound: (s) => hud.chat(`♪ ${s}`, null, 'sound') },
+      hud: { sound: (s) => hud.chat(`♪ ${s}`, null, 'sound'), title: (op, payload) => hud.onTitle(op, payload) },
       playerPos: () => ({ x: 0.5, y: 0, z: 0.5, yaw: java.rt.playerRot[0], pitch: java.rt.playerRot[1] }),
     });
     mod.loop = state.loop;
@@ -355,7 +355,7 @@ async function loadUserFiles(fn) {
     if (n) log.ok(`파일 ${n}개를 불러왔습니다.`);
     await afterLoad();
     const added = bedrock.effects.size + java.functions.length + modItems.length - before;
-    if (modItems.length && added > 0) { toast(`모드 미리보기를 불러왔습니다 — 패턴·모션·VFX ${modItems.length}개`, 4000); showTab('effects'); }
+    if (modItems.length && added > 0) { toast(`모드 미리보기를 불러왔습니다 — 패턴·모션·VFX ${modItems.length}개`, 4000); showTab('effects'); $('[data-page=effects]').scrollTop = 0; }
     else if (added > 0) toast(`이펙트 ${added}개를 추가했습니다`);
     else if (vfs.modHints.size && !modItems.length) { toast('모드 코드는 재생할 수 없습니다 — 이펙트 탭 안내를 확인하세요', 5000); showTab('effects'); setPanel(true); }
     else toast('재생할 이펙트를 찾지 못했습니다 — 로그 탭을 확인하세요', 4000);

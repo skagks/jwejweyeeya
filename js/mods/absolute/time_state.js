@@ -452,6 +452,42 @@ export class TimeState {
   }
 
   // ================================================================ world integration
+  /** installFreeze(world) + trackEffects(each player): what the boss installs on its level when it is added. */
+  install(world) {
+    this.installFreeze(world);
+    if (world && typeof world.players === 'function') for (const p of world.players()) this.trackEffects(p);
+  }
+
+  /**
+   * Gives an entity (the viewer's DummyPlayer, whose addEffect/hasEffect/removeEffect are no-ops) mob effects backed
+   * by this TimeState, so effects other ports apply (a slow field's TIME_DILATION, an acceleration's TIME_HASTE,
+   * her CHRONO_LOCK) are seen by TimeRate, her doom clocks and the HUD. Idempotent.
+   */
+  trackEffects(e) {
+    if (!e || e.__absoluteEffects === this) return;
+    e.__absoluteEffects = this;
+    const ts = this;
+    const idOf = (x) => (typeof x === 'string' ? x : x && (x.effect || x.id));
+    const origAdd = e.addEffect, origHas = e.hasEffect, origRemove = e.removeEffect;
+    e.addEffect = function addEffect(inst) {
+      const id = idOf(inst);
+      if (typeof id === 'string') ts.addEffect(this, id, inst && inst.duration != null ? inst.duration : 1);
+      if (typeof origAdd === 'function') origAdd.call(this, inst);
+      return true;
+    };
+    e.hasEffect = function hasEffect(x) {
+      const id = idOf(x);
+      return (typeof id === 'string' && ts.hasEffect(this, id)) || (typeof origHas === 'function' && origHas.call(this, x) === true);
+    };
+    e.removeEffect = function removeEffect(x) {
+      const id = idOf(x);
+      const had = typeof id === 'string' && ts.hasEffect(this, id);
+      if (typeof id === 'string') ts.removeEffect(this, id);
+      if (typeof origRemove === 'function') origRemove.call(this, x);
+      return had;
+    };
+  }
+
   /**
    * Makes `world.tick()` honour TimeStopManager: entities inside a stopped world are not ticked
    * (ServerLevel.tickNonPassenger with a cancelled EntityTickEvent.Pre), and zones are pruned after the

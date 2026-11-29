@@ -108,6 +108,12 @@ export class AbsolutePlugin {
       addParticleWithOptions: (type, opts, x, y, z, vx, vy, vz) => self.particles.spawn(type, opts || {}, x, y, z, vx || 0, vy || 0, vz || 0),
     };
     if (this.timeState && this.timeState.attach) this.timeState.attach(this.env);
+    this.env.showTitle = (t) => {
+      if (!self.hud || !self.hud.title) return;
+      self.hud.title('times', [t.fadeIn ?? 10, t.stay ?? 70, t.fadeOut ?? 20]);
+      if (t.subtitle) self.hud.title('subtitle', { text: t.subtitle, color: '#e9dcff' });
+      self.hud.title('title', { text: t.title || '', color: '#ffffff' });
+    };
     this.env.playUiSound = (id, vol, pitch) => { const c = cam.position; self._playSound(id, c.x, c.y, c.z, vol, pitch); };
     const D = this.mods.defeat;
     if (D && D.DefeatFx && D.CanvasGuiGraphics) {
@@ -273,10 +279,16 @@ export class AbsolutePlugin {
       if (a && a.mode !== 1 && this.simTime > a.length + 0.8) this.restart();
       return;
     }
-    const busy = this.world.entities.some((e) => e !== this.world.player && e !== this.boss && !e.removed) || this.particles.count > 0
-      || (this.boss && this.boss.getAction && this.boss.getAction() !== 0) || (this.boss && this.boss.isSummoning && this.boss.isSummoning());
+    let busy;
+    if (this.boss) {
+      busy = !this.boss.removed && this.boss.isBusy();
+      // a few ticks of grace so the last VFX and particles can finish
+      if (!busy) busy = this.world.entities.some((e) => e !== this.world.player && e !== this.boss && !e.removed && !(e.isEcho && e.isEcho())) && this.quiet < 40;
+    } else {
+      busy = this.world.entities.some((e) => e !== this.world.player && !e.removed) || this.particles.count > 0;
+    }
     this.quiet = busy ? 0 : this.quiet + 1;
-    if (this.quiet > 30 || this.simTime > 60) this.restart();
+    if (this.quiet > 24 || this.simTime > 90) this.restart();
   }
 
   update(dt) {
