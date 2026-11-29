@@ -100,6 +100,7 @@ export class AbsolutePlugin {
         getXRot: () => { const d = new THREE.Vector3(); cam.getWorldDirection(d); return -Math.asin(d.y) * 180 / Math.PI; },
       },
       player: null,
+      isFirstPerson: () => self.viewport.cameraMode === 'fp',
       timeState: this.timeState,
       shake: (strength, pos, radius) => self._shake(strength, pos, radius),
       playSound: (id, x, y, z, vol, pitch) => self._playSound(id, x, y, z, vol, pitch),
@@ -142,6 +143,8 @@ export class AbsolutePlugin {
   _newWorld() {
     if (this.timeState && this.timeState.reset) this.timeState.reset();
     this.world = new ModWorld(this.env);
+    const ts = this.timeState;
+    if (ts && typeof ts.isFrozen === 'function') this.world.frozen = (e) => e !== this.world.player && ts.isFrozen(e);
     this.env.player = this.world.player;
     const p = this.playerPos();
     this.world.player.moveTo(p.x, p.y, p.z, p.yaw, p.pitch);
@@ -207,6 +210,10 @@ export class AbsolutePlugin {
     if (kind === 12) e.flag = -1;
     this.world.addFreshEntity(e);
     this.vfxPreset = { e, release: p.release };
+    if (this.viewport.focus) {
+      const r = Math.max(3, Math.min(60, p.radius || 3));
+      this.viewport.focus({ x: at.x, y: (p.y || 0) * 0.6 + Math.min(r, 8) * 0.25, z: at.z }, Math.max(7, r * 1.9));
+    }
   }
 
   restart() { if (this.current) this.play(this.current); }

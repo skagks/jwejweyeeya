@@ -137,6 +137,7 @@ export class ModWorld {
     this.entities = [];
     this.random = new RandomSource();
     this.gameTime = 0;
+    this.frozen = null; // optional (entity) => boolean, set by the host from the mod's time-stop state
     this.player = new DummyPlayer(this);
     this.entities.push(this.player);
   }
@@ -173,6 +174,7 @@ export class ModWorld {
     this.gameTime++;
     for (const e of this.entities.slice()) {
       if (e.removed) continue;
+      if (this.frozen && this.frozen(e)) continue; // stopped time: frozen entities do not tick at all
       e.setOldPosAndRot();
       e.tickCount++;
       e.tick();
