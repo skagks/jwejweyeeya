@@ -45,11 +45,13 @@ export class JavaEngine {
         n++;
         continue;
       }
-      const def = f.path.match(/(?:^|\/)assets\/[^/]+\/particles\/(.+)\.json$/i);
+      const def = f.path.match(/(?:^|\/)assets\/([^/]+)\/particles\/(.+)\.json$/i);
       if (def) {
         try {
           const json = this.vfs.json(f.path);
-          if (Array.isArray(json.textures)) this.particles.spriteOverrides.set(def[1].toLowerCase(), json.textures.map((t) => String(t).replace(/^minecraft:/, '').replace(/^particle\//, '')));
+          const ns = def[1].toLowerCase(), name = def[2].toLowerCase();
+          const key = ns === 'minecraft' ? name : `${ns}:${name}`;
+          if (Array.isArray(json.textures)) this.particles.spriteOverrides.set(key, json.textures.map((t) => String(t).replace(/^[a-z0-9_.-]+:/, '').replace(/^particle\//, '')));
         } catch (e) { this.log.warn(`파티클 정의 JSON 오류: ${f.path}`); }
       }
     }

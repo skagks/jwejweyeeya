@@ -70,6 +70,21 @@ my_datapack.zip
 - `bubble`처럼 게임에서도 물속에서만 보이는 파티클은 보이지 않습니다(로그 탭에 안내).
 - 지원하지 않는 명령이나 오류는 **로그** 탭에 함수 이름과 줄 번호와 함께 표시됩니다.
 
+## 모드 미리보기 (코드로 그리는 VFX)
+
+모드의 VFX는 데이터 파일이 아니라 Java 코드가 게임 안에서 직접 그립니다. 이런 VFX는 일반적으로 브라우저에서 재생할 수 없어서, 모드마다 그리는 코드를 웹용으로 옮긴 **모드 플러그인**(`js/mods/<모드>/`)을 둡니다. 모드 소스 zip을 열면 해당 플러그인이 자동으로 켜집니다.
+
+현재 플러그인: **앱솔루트 보스** (`com/absolute/...`, NeoForge 1.21.1)
+
+- **모션**: `AbsoluteAnimations.java`의 키프레임을 **열 때마다 직접 읽습니다.** 애니메이션 값을 고친 뒤 zip을 다시 열면 바로 반영됩니다. 보스 스킨도 zip 안의 `absolute.png`를 씁니다.
+- **패턴**: 보스 AI(`AbsoluteEntity`)를 옮겨서 공격 동작, VFX, 효과음, 이동이 게임과 같은 타이밍으로 함께 재생됩니다. 플레이어는 제자리에 서 있는 더미이고 피해는 받지 않습니다.
+- **VFX 단독**: `VfxRenderer`의 이펙트를 종류별로 따로 볼 수 있습니다.
+- 효과음은 zip 안의 `.ogg`와 `sounds.json`을 씁니다. iPhone Safari는 `.ogg`를 재생하지 못해서 소리 없이 이름만 표시합니다.
+
+알아 둘 점:
+- 텍스처·사운드·애니메이션 수치는 저장소에 넣지 않고 열린 zip에서 읽습니다. 하지만 **그리는 코드와 보스 AI는 Java에서 옮긴 사본**이라, `VfxRenderer.java`나 `AbsoluteEntity.java`를 크게 고치면 플러그인도 다시 옮겨야 합니다.
+- 공유 링크에는 모드 파일이 너무 커서 담기지 않습니다. 받는 사람도 같은 zip을 열어야 합니다.
+
 ## 공유 링크
 
 **공유** 버튼을 누르면 지금 열린 파일 전체가 압축되어 링크(`#b=...`) 안에 들어갑니다. 파일이 서버에 올라가지 않고, 링크만 보내면 상대방 휴대폰에서도 바로 재생됩니다. 배경·카메라·선택한 이펙트도 함께 저장됩니다.
@@ -128,6 +143,9 @@ js/java/particles.js        Java 파티클 물리·종류별 동작
 js/java/sprites.js          파티클 그림(직접 그린 픽셀 아트 아틀라스)
 js/java/renderer.js         GPU 인스턴싱 빌보드
 js/java/view.js             setblock 블록, 디스플레이 엔티티, 보조 표시
+js/mods/mc.js               마인크래프트 렌더링 API 흉내(PoseStack, VertexConsumer, RenderType, ModelPart)
+js/mods/world.js            Level/Entity/RandomSource 흉내 (모드 로직 실행용)
+js/mods/absolute/           앱솔루트 보스 모드 플러그인 (모션 파서, 보스 렌더러, VFX, AI)
 examples/                   예제 (Bedrock 리소스팩, Java 데이터팩)
 gallery.json                갤러리 목록
 ```

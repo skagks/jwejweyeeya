@@ -739,6 +739,16 @@ const ALIASES = {
 
 export const KNOWN_TYPES = new Set([...Object.keys(TYPES), ...Object.keys(ALIASES)]);
 
+/**
+ * Register a particle type from a mod (e.g. 'absolute:star'). `init(p, opts, xa, ya, za, sys)` configures a fresh
+ * particle; it may replace p.tick / p.size(pt) / p.color(pt). Sprite names are texture file names without namespace.
+ */
+export function registerParticleType(name, init) {
+  TYPES[name] = init;
+  KNOWN_TYPES.add(name);
+}
+export { Particle };
+
 // ---------------------------------------------------------------- system
 export class ParticleSystem {
   constructor(log) {
@@ -753,6 +763,7 @@ export class ParticleSystem {
     type = String(type).toLowerCase().replace(/^minecraft:/, '');
     return ALIASES[type] || type;
   }
+  has(type) { return !!TYPES[this.resolve(type)]; }
   /** Spawn one particle as the client does for a single `addParticle` call. */
   spawn(type, opts, x, y, z, xa, ya, za) {
     if (this.list.length >= this.max) {

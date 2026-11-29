@@ -1,5 +1,5 @@
 import { Viewport } from './viewport.js';
-import { VFS } from './vfs.js';
+import { VFS, HEAVY_EXT } from './vfs.js';
 import { BedrockEngine } from './bedrock.js';
 import { JavaEngine } from './java/engine.js';
 import { encodeBundle, decodeBundle, baseUrl, stateToQuery } from './share.js';
@@ -150,14 +150,44 @@ const state = {
 function onAmbient(a) { java.view.setAmbient(a); }
 viewport.onAmbientChange = onAmbient;
 
+// Mod previews (code-driven VFX ported from a specific mod) — loaded only when that mod's files are opened.
+const MOD_PLUGINS = [{ id: 'absolute', path: './mods/absolute/plugin.js', detect: (v) => v.entries().some((f) => /(^|\/)com\/absolute\/client\/AbsoluteAnimations\.java$/i.test(f.path)) }];
+let mod = null; // active plugin instance
+let modItems = [];
+
 viewport.onUpdate = (dt) => {
   const sdt = state.playing ? dt * state.speed : 0;
   bedrock.update(sdt);
   java.update(sdt);
+  if (mod && mod.active) mod.update(sdt);
   hud.update(sdt * 20);
   bedrock.updateFacing(viewport.camera);
   java.render(viewport.camera, viewport.ambient);
+  if (mod && mod.active) mod.render(viewport.ambient);
 };
+
+async function loadModPlugin() {
+  const def = MOD_PLUGINS.find((p) => p.detect(vfs));
+  if (!def) { if (mod) { mod.stop(); mod = null; } modItems = []; return 0; }
+  try {
+    if (mod) mod.stop();
+    const { AbsolutePlugin } = await import(def.path);
+    mod = new AbsolutePlugin({
+      viewport, vfs, particles: java.particles, log,
+      hud: { sound: (s) => hud.chat(`♪ ${s}`, null, 'sound') },
+      playerPos: () => ({ x: 0.5, y: 0, z: 0.5, yaw: java.rt.playerRot[0], pitch: java.rt.playerRot[1] }),
+    });
+    mod.loop = state.loop;
+    mod.soundOn = $('#optModSound') ? $('#optModSound').checked : true;
+    modItems = await mod.load();
+    return modItems.length;
+  } catch (e) {
+    log.error(`모드 미리보기를 불러오지 못했습니다: ${e.message}`);
+    console.error(e);
+    mod = null; modItems = [];
+    return 0;
+  }
+}
 
 // ------------------------------------------------------------------ effect list
 const effectListEl = $('#effectList');
@@ -168,7 +198,7 @@ function rebuildList() {
   const fns = java.functions.sort((a, b) => a.id.localeCompare(b.id));
   const roots = new Set(java.rt.rootFunctions().map((f) => f.id));
   effectListEl.textContent = '';
-  if (!bedrockFx.length && !fns.length && vfs.modHints.size) {
+  if (!bedrockFx.length && !fns.length && !modItems.length && vfs.modHints.size) {
     const note = document.createElement('div');
     note.className = 'empty-note';
     const h = document.createElement('strong');
@@ -182,16 +212,23 @@ function rebuildList() {
     effectListEl.appendChild(note);
   }
   const group = (title) => { const h = document.createElement('div'); h.className = 'effect-group-title'; h.textContent = title; effectListEl.appendChild(h); };
-  const item = (kind, id, name, sub, meta = '') => {
+  const item =(kind, id, name, sub, meta = '') => {
     const b = document.createElement('button');
     b.className = 'effect';
     b.dataset.kind = kind;
     b.dataset.id = id;
-    const pill = kind === 'bedrock' ? '<span class="pill bedrock">BE</span>' : kind === 'cmd' ? '<span class="pill cmd">CMD</span>' : '<span class="pill java">JE</span>';
+    const pill = kind === 'bedrock' ? '<span class="pill bedrock">BE</span>' : kind === 'cmd' ? '<span class="pill cmd">CMD</span>' : kind === 'mod' ? '<span class="pill mod">MOD</span>' : '<span class="pill java">JE</span>';
     b.innerHTML = `${pill}<span class="effect-main"><span class="effect-name">${esc(name)}</span><span class="effect-sub">${esc(sub)}</span></span><span class="meta">${esc(meta)}</span>`;
     b.addEventListener('click', () => { select(kind, id); if (isPhone()) setPanel(false); });
     effectListEl.appendChild(b);
   };
+  if (modItems.length) {
+    let last = null;
+    for (const it of modItems) {
+      if (it.group !== last) { group(`${mod.constructor.title} · ${it.group}`); last = it.group; }
+      item('mod', it.id, it.label, it.sub || '');
+    }
+  }
   if (bedrockFx.length) {
     group(`Bedrock 파티클 · ${bedrockFx.length}`);
     for (const e of bedrockFx) item('bedrock', e.id, e.id, (e.child ? '하위 이펙트 · ' : '') + e.path, e.looping ? '반복' : '');
@@ -222,16 +259,24 @@ function markCurrent() {
     const on = state.current && b.dataset.kind === state.current.kind && b.dataset.id === state.current.id;
     b.setAttribute('aria-current', on ? 'true' : 'false');
   }
-  $('#currentName').textContent = state.current ? state.current.id.replace('custom:editor', '명령어 입력') : '';
+  let name = state.current ? state.current.id.replace('custom:editor', '명령어 입력') : '';
+  if (state.current && state.current.kind === 'mod') { const it = modItems.find((x) => x.id === state.current.id); if (it) name = it.label; }
+  $('#currentName').textContent = name;
 }
 
 function select(kind, id, { quiet = false } = {}) {
   state.current = { kind, id };
   hud.clear();
-  if (kind === 'bedrock') {
+  if (kind === 'mod') {
+    bedrock.stop();
+    java.stop();
+    if (mod) { mod.unlockAudio(); mod.play(id); }
+  } else if (kind === 'bedrock') {
+    if (mod) mod.stop();
     java.stop();
     bedrock.play(id);
   } else {
+    if (mod) mod.stop();
     bedrock.stop();
     java.play(id);
   }
@@ -244,7 +289,8 @@ function restart() {
   const c = state.current;
   if (!c) return;
   hud.clear();
-  if (c.kind === 'bedrock') bedrock.restart();
+  if (c.kind === 'mod') { if (mod) mod.restart(); }
+  else if (c.kind === 'bedrock') bedrock.restart();
   else { bedrock.clearSpawned(); java.restart(); }
 }
 
@@ -252,7 +298,8 @@ function step() {
   setPlaying(false);
   const c = state.current;
   if (!c) return;
-  if (c.kind === 'bedrock') { for (let i = 0; i < Math.round(bedrock.scene.global_options.tick_rate / 20); i++) bedrock.tickOnce(); }
+  if (c.kind === 'mod') { if (mod) { mod.frameDt = 0.05; mod.simTime += 0.05; mod.tickOnce(); } }
+  else if (c.kind === 'bedrock') { for (let i = 0; i < Math.round(bedrock.scene.global_options.tick_rate / 20); i++) bedrock.tickOnce(); }
   else { java.tickOnce(); bedrock.tickOnce(); bedrock.tickOnce(); bedrock.tickOnce(); }
 }
 
@@ -267,7 +314,13 @@ async function afterLoad({ prefer } = {}) {
   java.index();
   const editorSrc = $('#cmdEditor').value.trim();
   if (editorSrc && state.current && state.current.kind === 'cmd') java.rt.addFunction('custom:editor', editorSrc, '명령어 입력');
+  await loadModPlugin();
   rebuildList();
+  if (modItems.length && !bedrock.effects.size && !java.functions.length) {
+    const first = (prefer && modItems.find((x) => x.id === prefer)) || modItems.find((x) => x.id.startsWith('act:')) || modItems.find((x) => x.id === 'anim:SLASH') || modItems[0];
+    select('mod', first.id, { quiet: true });
+    return true;
+  }
   const total = bedrock.effects.size + java.functions.length;
   if (!total) {
     if (vfs.modHints.size) log.warn(MOD_MESSAGE);
@@ -295,15 +348,16 @@ const MOD_MESSAGE = '마인크래프트 모드(Java 코드: .java/.jar/build.gra
 
 async function loadUserFiles(fn) {
   try {
-    const before = bedrock.effects.size + java.functions.length;
+    const before = bedrock.effects.size + java.functions.length + modItems.length;
     const n = await fn();
     if (!n && !vfs.modHints.size) { toast('불러올 수 있는 파일이 없습니다 (json · mcfunction · png · zip · mcpack)'); return; }
     state.source = { type: 'local' };
     if (n) log.ok(`파일 ${n}개를 불러왔습니다.`);
     await afterLoad();
-    const added = bedrock.effects.size + java.functions.length - before;
-    if (added > 0) toast(`이펙트 ${added}개를 추가했습니다`);
-    else if (vfs.modHints.size) { toast('모드 코드는 재생할 수 없습니다 — 이펙트 탭 안내를 확인하세요', 5000); showTab('effects'); setPanel(true); }
+    const added = bedrock.effects.size + java.functions.length + modItems.length - before;
+    if (modItems.length && added > 0) { toast(`모드 미리보기를 불러왔습니다 — 패턴·모션·VFX ${modItems.length}개`, 4000); showTab('effects'); }
+    else if (added > 0) toast(`이펙트 ${added}개를 추가했습니다`);
+    else if (vfs.modHints.size && !modItems.length) { toast('모드 코드는 재생할 수 없습니다 — 이펙트 탭 안내를 확인하세요', 5000); showTab('effects'); setPanel(true); }
     else toast('재생할 이펙트를 찾지 못했습니다 — 로그 탭을 확인하세요', 4000);
   } catch (e) {
     log.error(`불러오기 실패: ${e.message}`);
@@ -317,6 +371,7 @@ $('#fileInput').addEventListener('change', (e) => { const files = [...e.target.f
 $('#folderInput').addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; loadUserFiles(() => vfs.addFileList(files)); });
 $('#btnClear').addEventListener('click', () => {
   bedrock.stop(); java.stop(); vfs.clear(); java.rt.functions.clear();
+  if (mod) { mod.stop(); mod = null; } modItems = [];
   state.current = null; state.source = { type: 'none' };
   rebuildList(); hud.clear();
   toast('모두 비웠습니다');
@@ -419,7 +474,7 @@ function setSpeed(v) {
 }
 for (const b of $$('#speedChips button')) b.addEventListener('click', () => setSpeed(+b.dataset.v));
 function setLoop(v) {
-  state.loop = v; bedrock.loop = v; java.loop = v;
+  state.loop = v; bedrock.loop = v; java.loop = v; if (mod) mod.loop = v;
   $('#btnLoop').setAttribute('aria-pressed', v ? 'true' : 'false');
 }
 $('#btnLoop').addEventListener('click', () => setLoop(!state.loop));
@@ -428,7 +483,8 @@ const clockEl = $('#clock'), statEl = $('#statParticles');
 setInterval(() => {
   const c = state.current;
   let secs = 0;
-  if (c && c.kind === 'bedrock') secs = bedrock.time;
+  if (c && c.kind === 'mod') secs = mod ? mod.time : 0;
+  else if (c && c.kind === 'bedrock') secs = bedrock.time;
   else if (c || java.ran) secs = java.time;
   clockEl.textContent = `${secs.toFixed(2)}s · ${Math.floor(secs * 20)}t`;
   statEl.textContent = (bedrock.particleCount + java.particles.count).toLocaleString();
@@ -450,6 +506,10 @@ $('#optAxes').addEventListener('change', (e) => viewport.setAxesVisible(e.target
 $('#optEntities').addEventListener('change', (e) => { java.view.showHidden = e.target.checked; });
 $('#optAutoRotate').addEventListener('change', (e) => viewport.setAutoRotate(e.target.checked));
 $('#optHud').addEventListener('change', (e) => { hud.enabled = e.target.checked; if (!hud.enabled) hud.clear(); });
+$('#optModSound').addEventListener('change', (e) => { if (mod) { mod.soundOn = e.target.checked; if (e.target.checked) mod.unlockAudio(); } });
+// browsers only allow audio after a user gesture
+window.addEventListener('pointerdown', () => { if (mod) mod.unlockAudio(); }, { passive: true });
+window.addEventListener('keydown', () => { if (mod) mod.unlockAudio(); });
 $('#bedrockLoop').addEventListener('change', (e) => bedrock.setLoopMode(e.target.value));
 
 // Java run settings
@@ -588,7 +648,11 @@ function buildShareLink() {
   const src = state.source;
   if (src.type === 'gallery') return { url: `${baseUrl()}?${stateToQuery({ ex: src.id, ...vs })}`, info: '예제를 가리키는 짧은 링크입니다.' };
   if (src.type === 'src') return { url: `${baseUrl()}?${stateToQuery({ src: src.urls, ...vs })}`, info: '호스팅된 파일을 불러오는 링크입니다.' };
-  const files = vfs.entries();
+  let files = vfs.entries();
+  if (mod) {
+    return { url: `${baseUrl()}`, info: '모드 미리보기는 모드 파일(소스·텍스처·사운드)이 커서 링크에 담을 수 없습니다. 받는 사람에게 같은 zip 파일을 보내 뷰어에서 열게 하거나, zip을 올린 주소로 ?src= 링크를 만들어 주세요.' };
+  }
+  files = files.filter((f) => !HEAVY_EXT.test(f.path));
   if (state.current && state.current.kind === 'cmd') {
     files.push({ path: '__editor__.mcfunction', bytes: new TextEncoder().encode(editor.value) });
   }
@@ -685,4 +749,4 @@ async function boot() {
 
 boot().catch((e) => { log.error(`초기화 오류: ${e.message}`); console.error(e); });
 
-window.__vfx = { viewport, vfs, bedrock, java, state, select, restart };
+window.__vfx = { viewport, vfs, bedrock, java, state, select, restart, mod: () => mod };

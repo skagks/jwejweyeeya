@@ -4,7 +4,9 @@
 import { unzipSync } from 'fflate';
 
 const ZIP_EXT = /\.(zip|mcpack|mcaddon|mcworld|jar)$/i;
-const KEEP_EXT = /\.(json|mcfunction|png|tga|jpe?g|txt|mcmeta)$/i;
+const KEEP_EXT = /\.(json|mcfunction|png|tga|jpe?g|txt|mcmeta|ogg|java)$/i;
+// Files that only matter to mod previews; never packed into share links.
+export const HEAVY_EXT = /\.(ogg|java)$/i;
 const MAX_FILE = 16 * 1024 * 1024;
 // Files that mean "this is a mod (code), not VFX data": the viewer cannot run them.
 const MOD_HINT = /(\.java|\.class|\.kt|(^|\/)build\.gradle(\.kts)?|(^|\/)(neoforge\.)?mods\.toml|(^|\/)(fabric|quilt)\.mod\.json)$/i;
@@ -62,7 +64,7 @@ export class VFS {
     path = normPath(path);
     if (!(bytes instanceof Uint8Array)) bytes = new Uint8Array(bytes);
     if (ZIP_EXT.test(path)) return this.addZip(path, bytes);
-    if (MOD_HINT.test(path)) { this.modHints.add(path); return 0; }
+    if (MOD_HINT.test(path)) { this.modHints.add(path); if (!/\.java$/i.test(path)) return 0; }
     if (!KEEP_EXT.test(path)) return 0;
     if (bytes.length > MAX_FILE) { this.onWarn(`파일이 너무 커서 건너뜀: ${path}`); return 0; }
     this.files.set(path.toLowerCase(), { path, bytes });
@@ -79,7 +81,7 @@ export class VFS {
         filter: (f) => {
           const n = f.name;
           if (n.endsWith('/')) return false;
-          if (MOD_HINT.test(n)) { this.modHints.add(`${base}/${n}`); return false; }
+          if (MOD_HINT.test(n)) { this.modHints.add(`${base}/${n}`); return /\.java$/i.test(n) && f.originalSize <= MAX_FILE; }
           if (ZIP_EXT.test(n)) return true;
           if (!KEEP_EXT.test(n)) return false;
           // Minecraft client jars are huge: keep only what particles need.

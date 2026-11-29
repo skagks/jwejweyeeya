@@ -84,6 +84,7 @@ export class Viewport {
     this.playerPitch = 0;
     this.cameraMode = 'default';
     this.figureVisible = true;
+    this.shake = 0;
     this.onUpdate = null;
     this.onAmbientChange = null;
     this._tween = null;
@@ -124,7 +125,20 @@ export class Viewport {
       this._stepTween(dt);
       this.controls.update();
       if (this.onUpdate) this.onUpdate(dt);
+      // camera shake (ClientShake from mods): offset only for this frame's render
+      const s = this.shake;
+      let ox = 0, oy = 0, oz = 0;
+      if (s > 0.002) {
+        const t = performance.now() / 1000;
+        const k = Math.min(0.35, s * 0.28);
+        ox = (Math.sin(t * 61) + Math.sin(t * 37)) * 0.5 * k;
+        oy = (Math.sin(t * 53) + Math.sin(t * 29)) * 0.5 * k;
+        oz = (Math.sin(t * 47) + Math.sin(t * 31)) * 0.5 * k;
+        this.camera.position.x += ox; this.camera.position.y += oy; this.camera.position.z += oz;
+        this.shake *= Math.exp(-dt * 5);
+      }
       this.renderer.render(this.scene, this.camera);
+      if (ox || oy || oz) { this.camera.position.x -= ox; this.camera.position.y -= oy; this.camera.position.z -= oz; }
     };
     loop();
   }
@@ -257,6 +271,8 @@ export class Viewport {
     if (this.onAmbientChange) this.onAmbientChange(a);
   }
 
+  addShake(strength) { this.shake = Math.min(1.5, this.shake + (strength || 0)); }
+
   setFigureVisible(v) { this.figureVisible = v; this.figure.visible = v && this.cameraMode !== 'fp'; }
   setAxesVisible(v) { this.axes.visible = v; }
   setAutoRotate(v) { this.controls.autoRotate = v; }
@@ -328,6 +344,18 @@ export class Viewport {
     } else {
       this._tween = { t: 0, p0: this.camera.position.clone(), t0: this.controls.target.clone(), p1: pos, t1: target };
     }
+  }
+
+  /** Re-aim the orbit at a point, keeping the current viewing direction (used to frame mod bosses). */
+  focus(p, dist, instant = false) {
+    const dir = new THREE.Vector3().subVectors(this.camera.position, this.controls.target);
+    if (dir.lengthSq() < 1e-6) dir.set(1, 0.6, 1);
+    dir.normalize();
+    if (dir.y < 0.25) { dir.y = 0.35; dir.normalize(); }
+    const target = new THREE.Vector3(p.x, p.y, p.z);
+    const pos = target.clone().addScaledVector(dir, dist);
+    if (instant) { this.camera.position.copy(pos); this.controls.target.copy(target); this._tween = null; return; }
+    this._tween = { t: 0, p0: this.camera.position.clone(), t0: this.controls.target.clone(), p1: pos, t1: target };
   }
 
   _stepTween(dt) {

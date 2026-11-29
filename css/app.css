@@ -139,6 +139,7 @@ fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
 .pill { font-family: var(--font-pixel); font-size: 10px; padding: 2px 6px; border-radius: 4px; letter-spacing: .04em; }
 .pill.bedrock { color: var(--bedrock); background: rgba(124,196,255,0.12); }
 .pill.java { color: var(--java); background: rgba(255,157,110,0.12); }
+.pill.mod { color: #c9a6ff; background: rgba(184,156,255,0.14); }
 .pill.cmd { color: var(--accent); background: var(--accent-soft); }
 .effect .meta { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
